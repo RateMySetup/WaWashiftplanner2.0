@@ -188,6 +188,11 @@ DESIGN = {
     'space_5': '1.5rem',    # 24px
     'space_6': '2rem',      # 32px
 
+    # Hoehe von Streamlits fester Kopfleiste (stHeader, 1.63: 60px). Der
+    # Inhalt beginnt erst darunter, sonst verdeckt die deckende Leiste den
+    # Seitentitel. Bei einem Streamlit-Update nachmessen.
+    'header_height': '3.75rem',   # 60px
+
     # ----- Eckenradien -----
     # Drei Stufen nach Groesse der Flaeche, nicht nach Geschmack.
     'radius_sm':   '6px',    # Eingabefelder, kleine Schaltflaechen

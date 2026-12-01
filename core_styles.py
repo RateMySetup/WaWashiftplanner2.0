@@ -61,9 +61,11 @@ span[class*="material-symbols"] {{
     background: transparent !important;
 }}
 
-/* Etwas mehr Luft am Seitenrand - der Standard klebt am Fensterrand */
+/* Etwas mehr Luft am Seitenrand - der Standard klebt am Fensterrand.
+   Oben zusaetzlich die Hoehe der deckenden Kopfleiste, sonst liegt der
+   Seitentitel darunter. */
 [data-testid="stMainBlockContainer"] {{
-    padding-top: {space_5} !important;
+    padding-top: calc({header_height} + {space_5}) !important;
     max-width: 1180px;
 }}
 
@@ -605,7 +607,7 @@ select:focus-visible, a:focus-visible, [role="tab"]:focus-visible {{
 /* Die meisten buchen vom Handy - dort zaehlen Daumenflaechen und Platz. */
 @media (max-width: 768px) {{
     [data-testid="stMainBlockContainer"] {{
-        padding: {space_4} {space_3} !important;
+        padding: calc({header_height} + {space_4}) {space_3} {space_4} !important;
     }}
     .stApp h1 {{ font-size: {text_xl} !important; }}
     .stApp .slot-card {{

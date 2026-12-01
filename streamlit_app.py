@@ -5,6 +5,7 @@ Einstiegspunkt fuer Streamlit Community Cloud. Fachliche Regeln liegen in
 core_rules.py, damit sie ohne App und ohne Datenbank testbar sind.
 """
 import streamlit as st
+import html
 import io
 import time
 import json
@@ -438,6 +439,41 @@ def inject_css(dark=False):
         return
 
     st.html("<style>" + css + "</style>")
+
+
+def _html_text(wert):
+    """Wert als reinen Text fuer einen HTML-Block.
+
+    Escaped <, >, & und Anfuehrungszeichen, damit Nutzer- oder Admin-Daten
+    (Name, Sperrgrund) kein HTML und kein <style> in die Seite bringen.
+    Zeilenumbrueche werden zu Leerzeichen: eine Leerzeile wuerde den
+    HTML-Block im Markdown beenden und den Rest als Text ausgeben.
+    """
+    return html.escape(" ".join(str(wert).split()), quote=True)
+
+
+def slot_karte_html(day_name, datum, start, end, status_class, status_icon,
+                    status_text):
+    """HTML der Schichtkarte. Jeder eingesetzte Wert ist escaped."""
+    e = _html_text
+    return f"""
+        <div class="slot-card {e(status_class)}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                <div style="flex: 1;">
+                    <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;">{e(day_name)}</h3>
+                    <p style="margin: 0.3rem 0 0 0; font-size: 0.9rem; opacity: 0.85;">
+                        📅 {e(datum)} | 🕐 {e(start)} - {e(end)}
+                    </p>
+                </div>
+                <div style="font-size: 1.8rem; line-height: 1;">
+                    {e(status_icon)}
+                </div>
+            </div>
+            <div class="status-badge {e(status_class)}">
+                {e(status_text)}
+            </div>
+        </div>
+        """
 
 
 
@@ -1931,24 +1967,10 @@ def kalender_page():
             status_icon = "✨"
         
         # ===== 3D CARD =====
-        st.markdown(f"""
-        <div class="slot-card {status_class}">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-                <div style="flex: 1;">
-                    <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;">{slot_config['day_name']}</h3>
-                    <p style="margin: 0.3rem 0 0 0; font-size: 0.9rem; opacity: 0.85;">
-                        📅 {fmt_de(sd)} | 🕐 {slot_config['start']} - {slot_config['end']}
-                    </p>
-                </div>
-                <div style="font-size: 1.8rem; line-height: 1;">
-                    {status_icon}
-                </div>
-            </div>
-            <div class="status-badge {status_class}">
-                {status_text}
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(slot_karte_html(
+            slot_config['day_name'], fmt_de(sd), slot_config['start'],
+            slot_config['end'], status_class, status_icon, status_text,
+        ), unsafe_allow_html=True)
         
         # ===== AKTIONEN (WIE IM ORIGINAL) =====
         if not blocked:
@@ -4358,7 +4380,7 @@ Bei Problemen kontaktieren Sie den Admin über: admin@wasserwacht.de
         
         with tab1:
             # Nur Anzeige
-            st.markdown(handbuch_content, unsafe_allow_html=True)
+            st.markdown(handbuch_content)
         
         with tab2:
             st.info("💡 Verwenden Sie **Markdown** zur Formatierung. Änderungen werden für alle Benutzer gespeichert.")
@@ -4388,11 +4410,11 @@ Bei Problemen kontaktieren Sie den Admin über: admin@wasserwacht.de
             
             # Live-Vorschau
             with st.expander("👁️ Live-Vorschau", expanded=True):
-                st.markdown(edited_content, unsafe_allow_html=True)
+                st.markdown(edited_content)
     
     # USER: Nur Ansicht
     else:
-        st.markdown(handbuch_content, unsafe_allow_html=True)
+        st.markdown(handbuch_content)
         
         st.divider()
         st.caption("💡 Tipp: Haben Sie Fragen? Wenden Sie sich an Ihren Administrator.")
@@ -4466,7 +4488,7 @@ Informationen zum Datenschutz finden Sie in unserer [Datenschutzerklärung](#).
         
         with tab1:
             # Nur Anzeige
-            st.markdown(impressum_content, unsafe_allow_html=True)
+            st.markdown(impressum_content)
         
         with tab2:
             st.info("💡 Verwenden Sie **Markdown** zur Formatierung. Passen Sie das Impressum an Ihre Organisation an.")
@@ -4497,11 +4519,11 @@ Informationen zum Datenschutz finden Sie in unserer [Datenschutzerklärung](#).
             
             # Live-Vorschau
             with st.expander("👁️ Live-Vorschau", expanded=True):
-                st.markdown(edited_content, unsafe_allow_html=True)
+                st.markdown(edited_content)
     
     # USER: Nur Ansicht
     else:
-        st.markdown(impressum_content, unsafe_allow_html=True)
+        st.markdown(impressum_content)
 
 # ===== VORLAGEN / TEMPLATES (NUR ADMIN) =====
 def vorlagen_page():
@@ -4902,7 +4924,7 @@ gesetzt.
         tab_ansicht, tab_bearbeiten = st.tabs(["🔐 Ansicht", "✏️ Bearbeiten"])
 
         with tab_ansicht:
-            st.markdown(inhalt, unsafe_allow_html=True)
+            st.markdown(inhalt)
 
         with tab_bearbeiten:
             st.info("💡 Markdown zur Formatierung. Änderungen gelten für alle Nutzer.")
@@ -4920,11 +4942,11 @@ gesetzt.
                         st.error("❌ Fehler beim Speichern")
 
             with st.expander("👁️ Vorschau", expanded=True):
-                st.markdown(bearbeitet, unsafe_allow_html=True)
+                st.markdown(bearbeitet)
     else:
         if ist_entwurf:
             st.info("Diese Seite wird gerade überarbeitet.")
-        st.markdown(inhalt, unsafe_allow_html=True)
+        st.markdown(inhalt)
 
 
 # ===== MAIN =====

@@ -352,6 +352,119 @@ def test_stylesheet_wird_ueber_streamlit_html_eingebettet(app, monkeypatch):
     assert eingebettet[0].endswith('</style>')
 
 
+@pytest.mark.parametrize('name', [
+    '<style>.stApp{display:none}</style>',
+    '<img src=x onerror="alert(1)">',
+])
+def test_schichtkarte_escaped_nutzerdaten(app, name):
+    """Ein Name aus der Selbstregistrierung darf kein HTML in die Seite bringen.
+
+    Die Karte geht mit unsafe_allow_html an st.markdown. Ein unescapeter
+    Name mit <style> faerbte die Seite fuer alle, die die Woche ansehen.
+    """
+    karte = app.slot_karte_html(
+        'Samstag', '06.12.2026', '10:00', '18:00', 'booked', '✅',
+        f'✅ Gebucht von {name}',
+    )
+    assert '<style' not in karte
+    assert '<img' not in karte
+    assert app.html.escape(name, quote=True) in karte
+
+
+def test_schichtkarte_escaped_alle_eingesetzten_werte(app):
+    """Auch Sperrgrund, Tagesname und Zeiten kommen aus Admin-Einstellungen."""
+    boese = '<b x="1">'
+    karte = app.slot_karte_html(boese, boese, boese, boese, boese, boese, boese)
+    assert '<b ' not in karte
+    # 7 Werte, status_class steht zweimal in der Karte
+    assert karte.count('&lt;b x=&quot;1&quot;&gt;') == 8
+
+
+def test_schichtkarte_zeilenumbruch_beendet_den_html_block_nicht(app):
+    """Eine Leerzeile beendet im Markdown den HTML-Block, der Rest wird Text."""
+    karte = app.slot_karte_html(
+        'Samstag', '06.12.2026', '10:00', '18:00', 'blocked', '🚫',
+        '🚫 Blockiert (Sturm\n\nund Regen)',
+    )
+    assert 'Sturm und Regen' in karte
+    assert '\n\n' not in karte
+
+
+def _markdown_aufrufe():
+    """Alle st.markdown(...)-Aufrufe in streamlit_app.py als AST-Knoten."""
+    import ast
+
+    baum = ast.parse(Path(__file__).with_name('streamlit_app.py').read_text())
+    for knoten in ast.walk(baum):
+        if (isinstance(knoten, ast.Call)
+                and isinstance(knoten.func, ast.Attribute)
+                and knoten.func.attr == 'markdown'
+                and isinstance(knoten.func.value, ast.Name)
+                and knoten.func.value.id == 'st'):
+            yield knoten
+
+
+def test_kein_style_oder_script_ueber_markdown():
+    """<style> und <script> gehoeren nie in st.markdown.
+
+    Auf mobilen Clients zeigte der Markdown-Pfad den CSS-Text sichtbar an
+    (Fix d56a2df). Styles laufen nur ueber inject_css() und st.html().
+    """
+    import ast
+
+    for aufruf in _markdown_aufrufe():
+        for teil in ast.walk(aufruf):
+            if isinstance(teil, ast.Constant) and isinstance(teil.value, str):
+                text = teil.value.lower()
+                assert '<style' not in text and '<script' not in text, (
+                    f"streamlit_app.py:{aufruf.lineno}: <style>/<script> in st.markdown")
+
+
+def test_unsafe_allow_html_nur_mit_escapter_schichtkarte():
+    """unsafe_allow_html nur dort, wo jeder eingesetzte Wert escaped ist.
+
+    Wer eine neue Stelle braucht, baut das HTML in einer Funktion mit
+    html.escape() und nimmt sie hier auf - mit eigenem Test.
+    """
+    import ast
+
+    erlaubt = {'slot_karte_html'}
+    for aufruf in _markdown_aufrufe():
+        unsicher = any(
+            k.arg == 'unsafe_allow_html'
+            and not (isinstance(k.value, ast.Constant) and k.value.value is False)
+            for k in aufruf.keywords)
+        if not unsicher:
+            continue
+        erstes = aufruf.args[0] if aufruf.args else None
+        name = (erstes.func.id if isinstance(erstes, ast.Call)
+                and isinstance(erstes.func, ast.Name) else None)
+        assert name in erlaubt, (
+            f"streamlit_app.py:{aufruf.lineno}: unsafe_allow_html ohne "
+            f"escapende Bau-Funktion")
+
+
+def test_seitentitel_liegt_unter_der_kopfleiste():
+    """Streamlits Kopfleiste ist deckend; der Inhalt muss darunter beginnen.
+
+    Mit padding-top 24px (mobil 16px) lag der Titel unter der 60px hohen
+    Leiste - auf Handy und Desktop.
+    """
+    import re
+
+    import core_styles
+    import core_theme
+
+    css = core_styles.build_css(core_theme.tokens(dark=True))
+    kopf = core_theme.DESIGN['header_height']
+    regeln = re.findall(
+        r'\[data-testid="stMainBlockContainer"\]\s*\{([^}]*)\}', css)
+    oben = [r for r in regeln if 'padding' in r]
+    assert len(oben) == 2, "Desktop- und Mobil-Regel erwartet"
+    for regel in oben:
+        assert f'calc({kopf} +' in regel, regel
+
+
 def test_stylesheet_fehler_legt_die_app_nicht_lahm(app, monkeypatch):
     """Ein veraltetes Modul im Speicher darf keinen Traceback zeigen.
 
