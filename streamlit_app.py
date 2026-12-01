@@ -437,10 +437,7 @@ def inject_css(dark=False):
         print(f"[Hinweis] Stylesheet nicht aufgebaut: {type(e).__name__}: {e}")
         return
 
-    st.markdown(
-        "<style>" + css + "</style>",
-        unsafe_allow_html=True
-    )
+    st.html("<style>" + css + "</style>")
 
 
 

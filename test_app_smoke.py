@@ -116,7 +116,7 @@ def test_streamlit_apis_vorhanden():
         'cache_resource', 'date_input', 'number_input', 'download_button',
         'metric', 'plotly_chart', 'text_input', 'text_area', 'selectbox',
         'checkbox', 'columns', 'expander', 'divider', 'caption', 'balloons',
-        'stop', 'container', 'markdown', 'code', 'button', 'title', 'error',
+        'stop', 'container', 'markdown', 'html', 'code', 'button', 'title', 'error',
         'success', 'warning', 'info', 'sidebar', 'session_state',
     ]
     fehlend = [name for name in benutzt if not hasattr(streamlit, name)]
@@ -330,6 +330,26 @@ def test_rangliste_ueber_die_app(app):
     assert liste[0]['name'] == 'Anna'
     assert liste[0]['platz'] == 1
     assert liste[0]['medaille'] == '🥇'
+
+
+def test_stylesheet_wird_ueber_streamlit_html_eingebettet(app, monkeypatch):
+    """CSS muss als HTML-Styleblock in Streamlit landen, nicht als Markdown.
+
+    Auf mobilen Clients zeigte der Markdown-Pfad bei einem fehlgeschlagenen
+    Frontend-Modul den gesamten CSS-Text sichtbar oberhalb des Logins.
+    """
+    eingebettet = []
+    monkeypatch.setattr(app.st, 'html', eingebettet.append)
+    monkeypatch.setattr(
+        app.st, 'markdown',
+        lambda *_args, **_kwargs: pytest.fail('Styles must not use markdown'),
+    )
+
+    app.inject_css(dark=True)
+
+    assert len(eingebettet) == 1
+    assert eingebettet[0].startswith('<style>')
+    assert eingebettet[0].endswith('</style>')
 
 
 def test_stylesheet_fehler_legt_die_app_nicht_lahm(app, monkeypatch):
